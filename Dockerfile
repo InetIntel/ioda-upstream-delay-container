@@ -3,6 +3,8 @@ FROM ubuntu:jammy
 ENV DEBIAN_FRONTEND=noninteractive
 ENV APP_ENV=docker
 
+RUN sed -i 's|http://archive.ubuntu.com|http://mirrors.digitalocean.com|g' /etc/apt/sources.list
+
 # Install necessary packages
 RUN apt-get update && apt-get install -y \
     git \
@@ -68,10 +70,16 @@ RUN ./bootstrap && ./configure && make
 
 # Application setup
 WORKDIR /
-RUN git clone https://github.com/InetIntel/ioda-upstream-delay-docker-application /ioda-upstream-delay-application
+ARG APP_REPO=InetIntel/ioda-upstream-delay-application
+ARG APP_REF=main
+# Changes whenever APP_REF points at a new commit, which invalidates the build
+# cache from here down - so `docker compose build` always picks up new app code
+# without needing --no-cache.
+ADD https://api.github.com/repos/${APP_REPO}/commits/${APP_REF} /tmp/app-version.json
+RUN git clone https://github.com/${APP_REPO} /ioda-upstream-delay-application && \
+    cd /ioda-upstream-delay-application && \
+    git checkout ${APP_REF}
 RUN mkdir -p /data/tmp /data/results
-RUN date +%s > /tmp/timestamp 
-RUN cd /ioda-upstream-delay-application && git pull
 RUN cd /ioda-upstream-delay-application/yrp2text && \
     make
 WORKDIR /ioda-upstream-delay-application
